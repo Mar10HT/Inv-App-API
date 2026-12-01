@@ -9,7 +9,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://typescriptlang.org)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green?style=flat-square)](./LICENSE)
 
-[API Docs](http://localhost:3000/api/docs) · [Deployment](./context/DEPLOYMENT-GUIDE.md) · [Changelog](./CHANGELOG.md) · [Frontend](https://github.com/mherrerabl/Inv-App)
+[API Docs](http://localhost:3000/api/docs) · [Deployment](./context/DEPLOYMENT-GUIDE.md) · [Changelog](./CHANGELOG.md) · [Frontend](https://github.com/Mar10HT/Inv-App)
 
 </div>
 
