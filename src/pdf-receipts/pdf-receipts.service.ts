@@ -96,6 +96,9 @@ interface ReceiptContext {
   // fields rather than re-summed from the items on screen.
   totalAmount?: number | null;
   taxAmount?: number | null;
+  // Sale-specific: free-text comments, shown on both the quotation (DRAFT)
+  // and the confirmed sale (ACTIVE) since they share buildSaleLayout().
+  notes?: string | null;
 }
 
 const STRINGS = {
@@ -135,6 +138,7 @@ const STRINGS = {
     warehouse: 'Bodega',
     reason: 'Motivo',
     customer: 'Cliente',
+    notes: 'Comentarios',
     loanDate: 'Fecha de préstamo',
     expectedReturn: 'Devolución esperada',
     items: 'Productos',
@@ -218,6 +222,7 @@ const STRINGS = {
     warehouse: 'Warehouse',
     reason: 'Reason',
     customer: 'Customer',
+    notes: 'Comments',
     loanDate: 'Loan date',
     expectedReturn: 'Expected return',
     items: 'Items',
@@ -428,6 +433,10 @@ function buildSaleLayout(
       { label: t.rtn, value: ctx.clientRtn ?? t.noPrice },
       { label: t.paymentCondition, value: resolvePaymentCondition(ctx, t) },
     ],
+    // Drawn right after scope, before the item table — same optional row
+    // used by notes on both the quotation (DRAFT) and confirmed sale
+    // (ACTIVE), since they share this layout.
+    keyValues: ctx.notes ? [{ label: t.notes, value: ctx.notes }] : undefined,
     table: {
       columns: tradeTableColumns(t),
       rows: ctx.items.map((item) =>
@@ -784,6 +793,7 @@ export class PdfReceiptsService {
         taxPercent: toAmount(sale.taxPercent),
         totalAmount: toAmount(sale.totalAmount),
         taxAmount: toAmount(sale.taxAmount),
+        notes: sale.notes,
         items: sale.items.map((line) => ({
           // Prefer snapshot fields — they survive item renames and deletions.
           name: line.itemName ?? line.inventoryItem?.name ?? '',

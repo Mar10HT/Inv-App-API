@@ -1,16 +1,3 @@
-// receipt-components.ts reads the logo's PNG IHDR chunk directly (see its
-// readPngSize() comment) instead of relying on pdfkit's untyped
-// openImage() — fake a minimal PNG buffer with a known width/height so
-// drawHeader() doesn't need a real file on disk.
-jest.mock('fs', () => ({
-  readFileSync: jest.fn(() => {
-    const buffer = Buffer.alloc(24);
-    buffer.writeUInt32BE(1800, 16);
-    buffer.writeUInt32BE(325, 20);
-    return buffer;
-  }),
-}));
-
 import {
   ACCENT,
   PAGE_MARGIN,
@@ -121,6 +108,34 @@ describe('receipt-components', () => {
       drawHeader(doc, { ...baseData, docNumber: null }, 50, 562, 50);
 
       expect(textCalls).not.toContain('V-0001');
+    });
+
+    it('stacks RTN/address below the logo (same left edge, below its bottom), not beside it', () => {
+      const { doc, raw } = createMockDoc();
+      const left = 50;
+      const top = 50;
+
+      drawHeader(doc, baseData, left, 562, top);
+
+      const [, imgX, imgY, imgOptions] = (raw.image as jest.Mock).mock
+        .calls[0] as [string, number, number, { height: number }];
+      const logoBottom = imgY + imgOptions.height;
+
+      const textCallsMock = raw.text as jest.Mock;
+      const rtnCall = (textCallsMock.mock.calls as unknown[][]).find(
+        (call) => call[0] === 'RTN 0801-1990-123456',
+      ) as [string, number, number];
+      const addrCall = (textCallsMock.mock.calls as unknown[][]).find(
+        (call) => call[0] === baseData.addressLine,
+      ) as [string, number, number];
+
+      // Same x as the logo image (left-aligned under it), not shifted right
+      // by the logo's width/brandGap as a "beside the logo" layout would.
+      expect(rtnCall[1]).toBe(imgX);
+      expect(addrCall[1]).toBe(imgX);
+      // Both lines start at/after the logo's bottom edge, never overlapping it.
+      expect(rtnCall[2]).toBeGreaterThanOrEqual(logoBottom);
+      expect(addrCall[2]).toBeGreaterThanOrEqual(logoBottom);
     });
   });
 

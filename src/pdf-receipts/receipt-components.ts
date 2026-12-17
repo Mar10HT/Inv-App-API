@@ -1,5 +1,3 @@
-import { readFileSync } from 'fs';
-
 // Drawing primitives for the olanchonet PDF receipt layout, ported from the
 // client-approved HTML template (Propuesta 5 - Recomendada). Every function
 // is pure: it takes a PDFKit document plus the data/position to draw, draws
@@ -49,7 +47,7 @@ const FONT = {
 } as const;
 
 const SPACING = {
-  brandGap: 10.5, // 14px
+  logoGap: 4.5, // 6px, gap between the logo's bottom edge and the fiscal text block below it
   addrMarginTop: 1.5, // 2px
   headerPaddingBottom: 12, // 16px
   headerMarginBottom: 13.5, // 18px
@@ -75,14 +73,6 @@ const SPACING = {
   sigLineMarginBottom: 4.5, // 6px
   footerPaddingTop: 9, // 12px
 } as const;
-
-// PNG IHDR chunk: 8-byte signature, then width/height as big-endian uint32
-// at byte offsets 16 and 20 — cheaper than decoding the whole image just to
-// preserve the logo's aspect ratio when scaling it to LOGO_HEIGHT.
-function readPngSize(path: string): { width: number; height: number } {
-  const buffer = readFileSync(path);
-  return { width: buffer.readUInt32BE(16), height: buffer.readUInt32BE(20) };
-}
 
 /**
  * The template's `.sheet` card border: a 1px rule-colored border on all
@@ -136,17 +126,14 @@ export function drawHeader(
   right: number,
   top: number,
 ): number {
-  // doc.openImage() would give us the natural size without a second file
-  // read, but it isn't declared in @types/pdfkit — read the PNG header
-  // directly instead. ponytail: assumes PNG (the logo always is); swap for
-  // a real decoder if a JPEG logo ever needs supporting.
-  const { width: imgWidth, height: imgHeight } = readPngSize(data.logoPath);
-  const logoWidth = (LOGO_HEIGHT / imgHeight) * imgWidth;
   doc.image(data.logoPath, left, top, { height: LOGO_HEIGHT });
 
-  const textX = left + logoWidth + SPACING.brandGap;
+  // RTN/address print below the logo (same left edge), not beside it —
+  // client decision 2026-12-16, overriding the original approved template's
+  // side-by-side layout.
+  const textX = left;
   const textWidth = right - textX - DOCBOX_RESERVE;
-  let leftY = top;
+  let leftY = top + LOGO_HEIGHT + SPACING.logoGap;
   if (data.rtn) {
     doc
       .font('Helvetica-Bold')
@@ -163,9 +150,11 @@ export function drawHeader(
       .text(data.addressLine, textX, leftY + SPACING.addrMarginTop, {
         width: textWidth,
       });
-    leftY += SPACING.addrMarginTop + FONT.addr * LINE_HEIGHT * 2;
+    leftY +=
+      SPACING.addrMarginTop +
+      doc.heightOfString(data.addressLine, { width: textWidth });
   }
-  const leftHeight = Math.max(LOGO_HEIGHT, leftY - top);
+  const leftHeight = leftY - top;
 
   doc.font('Helvetica').fontSize(FONT.docMeta);
   const metaWidth = Math.max(

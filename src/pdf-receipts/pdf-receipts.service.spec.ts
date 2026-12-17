@@ -163,6 +163,29 @@ describe('PdfReceiptsService', () => {
       expect(rendered).toContain('USD 15.00');
       expect(rendered).toContain('USD 115.00');
     });
+
+    it('renders the sale notes as a "Comentarios" row when present', async () => {
+      prisma.sale.findUnique.mockResolvedValue({
+        ...mockSale,
+        notes: 'Entrega en 3 días',
+      } as unknown as Sale);
+
+      await service.generateSaleReceipt('sale-1');
+
+      const rendered = renderedStrings();
+      // drawKeyValues() uppercases row labels (receipt-components.ts:503).
+      expect(rendered).toContain('COMENTARIOS');
+      expect(rendered).toContain('Entrega en 3 días');
+    });
+
+    it('omits the "Comentarios" row when the sale has no notes', async () => {
+      prisma.sale.findUnique.mockResolvedValue(mockSale); // notes: null
+
+      await service.generateSaleReceipt('sale-1');
+
+      const rendered = renderedStrings();
+      expect(rendered).not.toContain('COMENTARIOS');
+    });
   });
 
   describe('generatePurchaseReceipt', () => {
