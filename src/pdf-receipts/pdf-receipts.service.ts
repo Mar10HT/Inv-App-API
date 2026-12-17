@@ -569,8 +569,9 @@ function buildLayout(
 }
 
 /**
- * Builds the drawHeader() payload: the fiscal address/phone/email join,
- * plus the already-resolved docbox label/number and date/user lines.
+ * Builds the drawHeader() payload: the fiscal RTN/address/email/phone
+ * fields (each its own line, per drawHeader()'s fixed order), plus the
+ * already-resolved docbox label/number and date/user lines.
  */
 function buildHeaderData(
   fiscalConfig: {
@@ -583,18 +584,12 @@ function buildHeaderData(
   ctx: ReceiptContext,
   fmtDateTime: (d: Date) => string,
 ): HeaderData {
-  const addressLine =
-    [
-      fiscalConfig?.address,
-      fiscalConfig?.fiscalPhone,
-      fiscalConfig?.fiscalEmail,
-    ]
-      .filter(Boolean)
-      .join(' · ') || null;
   return {
     logoPath: join(__dirname, 'assets', 'olanchonet-logo.png'),
     rtn: fiscalConfig?.rtn ?? null,
-    addressLine,
+    address: fiscalConfig?.address ?? null,
+    email: fiscalConfig?.fiscalEmail ?? null,
+    phone: fiscalConfig?.fiscalPhone ?? null,
     docLabel: docBox.label,
     docNumber: docBox.number,
     dateLine: fmtDateTime(ctx.createdAt),

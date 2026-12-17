@@ -103,9 +103,12 @@ export function drawSheetFrame(doc: PDFKit.PDFDocument): void {
 export interface HeaderData {
   logoPath: string;
   rtn: string | null;
-  // Already joined by the caller (address, phone, email) — the kit just
-  // lays out a single wrapped text block, same as the template's one-line .addr div.
-  addressLine: string | null;
+  // Each prints on its own line below the logo, in this order (client
+  // decision 2026-12-17: RTN, dirección, correo, teléfono) — not joined
+  // into a single line anymore.
+  address: string | null;
+  email: string | null;
+  phone: string | null;
   docLabel: string;
   // null when the document type has no own number (e.g. a future report PDF,
   // per the "reports go without a document number" decision) — the dl/dm
@@ -142,17 +145,12 @@ export function drawHeader(
       .text(`RTN ${data.rtn}`, textX, leftY, { width: textWidth });
     leftY += FONT.rtn * LINE_HEIGHT;
   }
-  if (data.addressLine) {
-    doc
-      .font('Helvetica')
-      .fontSize(FONT.addr)
-      .fillColor(TEXT_DIM)
-      .text(data.addressLine, textX, leftY + SPACING.addrMarginTop, {
-        width: textWidth,
-      });
-    leftY +=
-      SPACING.addrMarginTop +
-      doc.heightOfString(data.addressLine, { width: textWidth });
+  doc.font('Helvetica').fontSize(FONT.addr).fillColor(TEXT_DIM);
+  for (const line of [data.address, data.email, data.phone]) {
+    if (!line) continue;
+    leftY += SPACING.addrMarginTop;
+    doc.text(line, textX, leftY, { width: textWidth });
+    leftY += doc.heightOfString(line, { width: textWidth });
   }
   const leftHeight = leftY - top;
 

@@ -70,8 +70,9 @@ describe('receipt-components', () => {
     const baseData = {
       logoPath: '/fake/logo.png',
       rtn: '0801-1990-123456',
-      addressLine:
-        'Juticalpa, Olancho · +504 2785-0000 · contacto@olanchonet.com',
+      address: 'Juticalpa, Olancho',
+      email: 'contacto@olanchonet.com',
+      phone: '+504 2785-0000',
       docLabel: 'Venta Nº',
       docNumber: 'V-0001',
       dateLine: '06 oct 2026, 1:15 p.m.',
@@ -90,7 +91,9 @@ describe('receipt-components', () => {
       expect(imgY).toBe(50);
       expect(imgOptions.height).toBeGreaterThan(0);
       expect(textCalls).toContain('RTN 0801-1990-123456');
-      expect(textCalls).toContain(baseData.addressLine);
+      expect(textCalls).toContain(baseData.address);
+      expect(textCalls).toContain(baseData.email);
+      expect(textCalls).toContain(baseData.phone);
       expect(textCalls).toContain('VENTA Nº');
       expect(textCalls).toContain('V-0001');
       expect(textCalls).toContain(`${baseData.dateLine}\n${baseData.userLine}`);
@@ -126,7 +129,7 @@ describe('receipt-components', () => {
         (call) => call[0] === 'RTN 0801-1990-123456',
       ) as [string, number, number];
       const addrCall = (textCallsMock.mock.calls as unknown[][]).find(
-        (call) => call[0] === baseData.addressLine,
+        (call) => call[0] === baseData.address,
       ) as [string, number, number];
 
       // Same x as the logo image (left-aligned under it), not shifted right
@@ -136,6 +139,37 @@ describe('receipt-components', () => {
       // Both lines start at/after the logo's bottom edge, never overlapping it.
       expect(rtnCall[2]).toBeGreaterThanOrEqual(logoBottom);
       expect(addrCall[2]).toBeGreaterThanOrEqual(logoBottom);
+    });
+
+    it('prints RTN, dirección, correo and teléfono each on their own line, in that order', () => {
+      const { doc, raw } = createMockDoc();
+
+      drawHeader(doc, baseData, 50, 562, 50);
+
+      const calls = (raw.text as jest.Mock).mock.calls as unknown[][];
+      const yOf = (value: string) =>
+        (
+          calls.find((call) => call[0] === value) as [string, number, number]
+        )[2];
+
+      const rtnY = yOf('RTN 0801-1990-123456');
+      const addressY = yOf(baseData.address);
+      const emailY = yOf(baseData.email);
+      const phoneY = yOf(baseData.phone);
+
+      expect(rtnY).toBeLessThan(addressY);
+      expect(addressY).toBeLessThan(emailY);
+      expect(emailY).toBeLessThan(phoneY);
+    });
+
+    it('omits whichever fiscal fields are missing without leaving gaps', () => {
+      const { doc, textCalls } = createMockDoc();
+
+      drawHeader(doc, { ...baseData, email: null, phone: null }, 50, 562, 50);
+
+      expect(textCalls).toContain(baseData.address);
+      expect(textCalls).not.toContain(baseData.email);
+      expect(textCalls).not.toContain(baseData.phone);
     });
   });
 
