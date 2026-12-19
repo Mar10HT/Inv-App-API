@@ -1196,6 +1196,7 @@ model Client {
   name             String
   rtn              String? // Honduran tax ID, 14 digits, validated at the DTO layer
   phone            String?
+  address          String?
   paymentCondition PaymentCondition @default(CASH)
   // Credit limit (Phase 5): only CREDIT sales with an outstanding balance
   // count toward it. Null means unrestricted credit.

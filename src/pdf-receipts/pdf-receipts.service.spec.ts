@@ -178,6 +178,52 @@ describe('PdfReceiptsService', () => {
       expect(rendered).toContain('Entrega en 3 días');
     });
 
+    it('draws the comments below the total, not above the items', async () => {
+      prisma.sale.findUnique.mockResolvedValue({
+        ...mockSale,
+        notes: 'Entrega en 3 días',
+      } as unknown as Sale);
+
+      await service.generateSaleReceipt('sale-1');
+
+      const rendered = renderedStrings() as string[];
+      expect(rendered.indexOf('Total')).toBeGreaterThan(-1);
+      expect(rendered.indexOf('COMENTARIOS')).toBeGreaterThan(
+        rendered.indexOf('Total'),
+      );
+    });
+
+    it('prints the client address and phone under the client line', async () => {
+      prisma.sale.findUnique.mockResolvedValue({
+        ...mockSale,
+        client: {
+          name: 'Liberty',
+          rtn: '08019002274414',
+          address: 'Col. Centro, Juticalpa',
+          phone: '+504 2785-0000',
+        },
+      } as unknown as Sale);
+
+      await service.generateSaleReceipt('sale-1');
+
+      const rendered = renderedStrings();
+      expect(rendered).toContain('Col. Centro, Juticalpa');
+      expect(rendered).toContain('+504 2785-0000');
+    });
+
+    it('skips address and phone when the client has none', async () => {
+      prisma.sale.findUnique.mockResolvedValue({
+        ...mockSale,
+        client: { name: 'Liberty', rtn: null, address: null, phone: null },
+      } as unknown as Sale);
+
+      await service.generateSaleReceipt('sale-1');
+
+      const rendered = renderedStrings();
+      expect(rendered).not.toContain('Dirección: ');
+      expect(rendered).not.toContain('    Teléfono: ');
+    });
+
     it('omits the "Comentarios" row when the sale has no notes', async () => {
       prisma.sale.findUnique.mockResolvedValue(mockSale); // notes: null
 

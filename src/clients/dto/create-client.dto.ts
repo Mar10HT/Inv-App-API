@@ -28,6 +28,10 @@ export class CreateClientDto {
   phone?: string;
 
   @IsOptional()
+  @IsString()
+  address?: string;
+
+  @IsOptional()
   @IsEnum(PaymentCondition)
   paymentCondition?: PaymentCondition;
 

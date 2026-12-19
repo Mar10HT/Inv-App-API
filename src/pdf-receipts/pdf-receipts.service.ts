@@ -76,6 +76,8 @@ interface ReceiptContext {
   // Sale-specific metadata
   customerName?: string | null;
   clientRtn?: string | null;
+  clientAddress?: string | null;
+  clientPhone?: string | null;
   // Sale/PurchaseInvoice-specific metadata
   paymentCondition?: string | null;
   // Purchase-specific metadata
@@ -123,6 +125,8 @@ const STRINGS = {
     outflowNumber: 'Salida Nº',
     purchaseNumber: 'Compra Nº',
     rtn: 'RTN',
+    address: 'Dirección',
+    phone: 'Teléfono',
     supplier: 'Proveedor',
     supplierInvoiceLabel: 'Factura del proveedor',
     paymentCondition: 'Forma de pago',
@@ -207,6 +211,8 @@ const STRINGS = {
     outflowNumber: 'Outflow No.',
     purchaseNumber: 'Purchase No.',
     rtn: 'RTN',
+    address: 'Address',
+    phone: 'Phone',
     supplier: 'Supplier',
     supplierInvoiceLabel: 'Supplier invoice',
     paymentCondition: 'Payment method',
@@ -284,7 +290,11 @@ type Strings = (typeof STRINGS)[Locale];
  */
 interface ReceiptLayout {
   scope?: ScopePair[];
+  // Optional second line inside the scope box (e.g. client address/phone).
+  scopeExtra?: ScopePair[];
   keyValues?: KeyValueRow[];
+  // Drawn after the totals (sale comments sit below the total).
+  trailingKeyValues?: KeyValueRow[];
   table?: { columns: TableColumn[]; rows: Record<string, string>[] };
   totals?: TotalsRow[];
   signatures: string[];
@@ -422,6 +432,15 @@ function resolvePaymentCondition(ctx: ReceiptContext, t: Strings): string {
   return t.paymentConditions[ctx.paymentCondition] ?? ctx.paymentCondition;
 }
 
+/** Second scope line: client address and phone, each skipped when missing. */
+function saleClientContact(ctx: ReceiptContext, t: Strings): ScopePair[] {
+  const pairs: ScopePair[] = [];
+  if (ctx.clientAddress)
+    pairs.push({ label: t.address, value: ctx.clientAddress });
+  if (ctx.clientPhone) pairs.push({ label: t.phone, value: ctx.clientPhone });
+  return pairs;
+}
+
 function buildSaleLayout(
   ctx: ReceiptContext,
   t: Strings,
@@ -433,10 +452,12 @@ function buildSaleLayout(
       { label: t.rtn, value: ctx.clientRtn ?? t.noPrice },
       { label: t.paymentCondition, value: resolvePaymentCondition(ctx, t) },
     ],
-    // Drawn right after scope, before the item table — same optional row
-    // used by notes on both the quotation (DRAFT) and confirmed sale
-    // (ACTIVE), since they share this layout.
-    keyValues: ctx.notes ? [{ label: t.notes, value: ctx.notes }] : undefined,
+    scopeExtra: saleClientContact(ctx, t),
+    // Comments sit below the total, on both the quotation (DRAFT) and the
+    // confirmed sale (ACTIVE), since they share this layout.
+    trailingKeyValues: ctx.notes
+      ? [{ label: t.notes, value: ctx.notes }]
+      : undefined,
     table: {
       columns: tradeTableColumns(t),
       rows: ctx.items.map((item) =>
@@ -755,7 +776,9 @@ export class PdfReceiptsService {
         // client-approved template requires it on Venta), not secret PII,
         // and sales:view already exposes client.name on the sale itself —
         // product decision 2026-11-01, not a gap to close.
-        client: { select: { name: true, rtn: true } },
+        client: {
+          select: { name: true, rtn: true, address: true, phone: true },
+        },
         createdBy: { select: { name: true, email: true } },
         items: {
           include: {
@@ -781,6 +804,8 @@ export class PdfReceiptsService {
         // free-text fallback for a walk-in sale with no client record.
         customerName: sale.client?.name ?? sale.customerName,
         clientRtn: sale.client?.rtn,
+        clientAddress: sale.client?.address,
+        clientPhone: sale.client?.phone,
         paymentCondition: sale.paymentCondition,
         createdAt: sale.createdAt,
         createdBy: sale.createdBy?.name || sale.createdBy?.email || '',
@@ -1056,7 +1081,7 @@ export class PdfReceiptsService {
       );
 
       if (layout.scope) {
-        y = drawScope(doc, layout.scope, left, right, y);
+        y = drawScope(doc, layout.scope, left, right, y, layout.scopeExtra);
       }
       if (layout.keyValues) {
         y = drawKeyValues(doc, layout.keyValues, left, right, y);
@@ -1066,6 +1091,9 @@ export class PdfReceiptsService {
       }
       if (layout.totals) {
         y = drawTotals(doc, layout.totals, left, right, y + 2);
+      }
+      if (layout.trailingKeyValues) {
+        y = drawKeyValues(doc, layout.trailingKeyValues, left, right, y + 10);
       }
 
       drawSignatures(

@@ -278,9 +278,13 @@ export function drawScope(
   left: number,
   right: number,
   top: number,
+  extraPairs?: ScopePair[],
 ): number {
   const width = right - left;
-  const height = SPACING.scopePaddingV * 2 + FONT.scope * LINE_HEIGHT;
+  const lineHeight = FONT.scope * LINE_HEIGHT;
+  const lines = extraPairs && extraPairs.length > 0 ? 2 : 1;
+  const height =
+    SPACING.scopePaddingV * 2 + lineHeight * lines + (lines - 1) * 3;
 
   doc
     .lineWidth(RULE_WIDTH)
@@ -288,30 +292,37 @@ export function drawScope(
     .fillAndStroke(SOFT, RULE);
 
   const x = left + SPACING.scopePaddingH;
-  const y = top + SPACING.scopePaddingV;
   doc.fontSize(FONT.scope);
 
-  pairs.forEach((pair, i) => {
-    if (i === 0) {
+  const drawLine = (linePairs: ScopePair[], y: number): void => {
+    linePairs.forEach((pair, i) => {
+      if (i === 0) {
+        doc
+          .font('Helvetica-Bold')
+          .fillColor(TEXT)
+          .text(`${pair.label}: `, x, y, { continued: true });
+      } else {
+        // Template uses `gap: 20px` between flex items, no separator glyph --
+        // approximate that gap with plain spaces rather than inventing a "·"
+        // the design doesn't have.
+        doc
+          .font('Helvetica-Bold')
+          .fillColor(TEXT)
+          .text(`    ${pair.label}: `, { continued: true });
+      }
+      const isLast = i === linePairs.length - 1;
       doc
-        .font('Helvetica-Bold')
-        .fillColor(TEXT)
-        .text(`${pair.label}: `, x, y, { continued: true });
-    } else {
-      // Template uses `gap: 20px` between flex items, no separator glyph --
-      // approximate that gap with plain spaces rather than inventing a "·"
-      // the design doesn't have.
-      doc
-        .font('Helvetica-Bold')
-        .fillColor(TEXT)
-        .text(`    ${pair.label}: `, { continued: true });
-    }
-    const isLast = i === pairs.length - 1;
-    doc
-      .font('Helvetica')
-      .fillColor(TEXT_DIM)
-      .text(pair.value, { continued: !isLast });
-  });
+        .font('Helvetica')
+        .fillColor(TEXT_DIM)
+        .text(pair.value, { continued: !isLast });
+    });
+  };
+
+  const y = top + SPACING.scopePaddingV;
+  drawLine(pairs, y);
+  if (extraPairs && extraPairs.length > 0) {
+    drawLine(extraPairs, y + lineHeight + 3);
+  }
 
   doc.fillColor(TEXT);
   return top + height + SPACING.scopeMarginBottom;
